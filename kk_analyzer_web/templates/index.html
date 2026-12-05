@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KK 分析工作台 — 光谱实验室</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<!-- KaTeX 由 common.js 动态加载(jsdelivr → BootCDN → unpkg 三级回退,全失败降级为纯 HTML 公式) -->
+<script src="/static/js/common.js"></script>
+<link rel="stylesheet" href="/static/css/theme.css">
+</head>
+<body>
+
+<!-- ======== 顶部导航 ======== -->
+<nav class="topnav">
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="18" height="18">
+        <path d="M2 12h3l2-7 3 14 3-10 2 5 2-2h5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="title">KK 光谱实验室</div>
+      <div class="subtitle">Kramers–Kronig 光学常数反演 · 教学演示</div>
+    </div>
+  </div>
+  <div class="nav-links">
+    <a class="nav-link active" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-6 3 4 5-8"/></svg>
+      分析工作台
+    </a>
+    <a class="nav-link" href="/drude">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      Drude 金属专题
+    </a>
+  </div>
+</nav>
+
+<div class="app">
+
+<!-- ======== 侧栏 ======== -->
+<aside class="sidebar">
+
+  <!-- 数据源 -->
+  <div class="sec">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      数据源
+    </div>
+    <div class="seg" id="sourceSeg">
+      <button class="seg-btn active" data-source="generate">生成测试数据</button>
+      <button class="seg-btn" data-source="upload">上传光谱文件</button>
+    </div>
+  </div>
+
+  <!-- 生成参数 -->
+  <div class="sec" id="secGenerate">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      模型与参数
+    </div>
+    <div class="sec-body">
+      <div class="seg" id="modelSeg">
+        <button class="seg-btn active" data-model="lorentz">Lorentz</button>
+        <button class="seg-btn" data-model="drude">Drude</button>
+        <button class="seg-btn" data-model="tauc-lorentz">Tauc-Lorentz</button>
+      </div>
+
+      <!-- Lorentz -->
+      <div id="paramLorentz" class="sec-body">
+        <div class="field"><label><span class="sym">ω<sub>p</sub></span> 等离子体频率 (eV)</label>
+          <div class="slider-row"><input type="range" id="s_wp" min="0.5" max="12" step="0.1" value="5.0"><input type="number" id="n_wp" value="5.0" step="0.1"></div>
+        </div>
+        <div class="field"><label><span class="sym">ω<sub>0</sub></span> 共振频率 (eV)</label>
+          <div class="slider-row"><input type="range" id="s_w0" min="0.5" max="10" step="0.1" value="3.0"><input type="number" id="n_w0" value="3.0" step="0.1"></div>
+        </div>
+        <div class="field"><label><span class="sym">γ</span> 阻尼 (eV)</label>
+          <div class="slider-row"><input type="range" id="s_g" min="0.02" max="3" step="0.02" value="0.5"><input type="number" id="n_g" value="0.5" step="0.02"></div>
+        </div>
+      </div>
+
+      <!-- Drude -->
+      <div id="paramDrude" class="sec-body" style="display:none">
+        <div class="field"><label><span class="sym">ω<sub>p</sub></span> 等离子体频率 (eV)</label>
+          <div class="slider-row"><input type="range" id="s_dwp" min="1" max="20" step="0.05" value="9.2"><input type="number" id="n_dwp" value="9.20" step="0.05"></div>
+        </div>
+        <div class="field"><label><span class="sym">γ</span> 阻尼 (eV)</label>
+          <div class="slider-row"><input type="range" id="s_dg" min="0.005" max="1.2" step="0.005" value="0.03"><input type="number" id="n_dg" value="0.030" step="0.005"></div>
+        </div>
+        <div class="field"><label>金属预设</label>
+          <div class="chips" id="metalChips">
+            <button class="chip" data-wp="9.013" data-g="0.018"><span class="dot" style="background:#c9d1d9"></span>Ag</button>
+            <button class="chip" data-wp="9.026" data-g="0.0267"><span class="dot" style="background:#d4a017"></span>Au</button>
+            <button class="chip" data-wp="7.389" data-g="0.0091"><span class="dot" style="background:#b87333"></span>Cu</button>
+            <button class="chip" data-wp="14.75" data-g="0.0818"><span class="dot" style="background:#a9b2bc"></span>Al</button>
+            <button class="chip" data-wp="5.146" data-g="0.380"><span class="dot" style="background:#7d8590"></span>Pt</button>
+            <button class="chip" data-wp="7.651" data-g="0.187"><span class="dot" style="background:#8c8f98"></span>Pb</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tauc-Lorentz -->
+      <div id="paramTauc" class="sec-body" style="display:none">
+        <div class="field"><label><span class="sym">E<sub>g</sub></span> 光学带隙 (eV)</label>
+          <div class="slider-row"><input type="range" id="tl_s_Eg" min="0.3" max="4" step="0.05" value="1.5"><input type="number" id="tl_n_Eg" value="1.50" step="0.05"></div>
+        </div>
+        <div class="field"><label><span class="sym">E<sub>0</sub></span> 共振能量 (eV)</label>
+          <div class="slider-row"><input type="range" id="tl_s_E0" min="1.5" max="8" step="0.1" value="3.5"><input type="number" id="tl_n_E0" value="3.5" step="0.1"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>振幅 A</label><input type="number" id="tl_A" value="100" step="10"></div>
+          <div class="field"><label>展宽 C (eV)</label><input type="number" id="tl_C" value="2.0" step="0.1"></div>
+        </div>
+      </div>
+
+      <!-- 能量范围 -->
+      <div class="sec-body">
+        <div class="field"><label>能量下界 <span class="sym">E<sub>min</sub></span> (eV)</label>
+          <div class="slider-row"><input type="range" id="s_eMin" min="0.01" max="2" step="0.01" value="0.10"><input type="number" id="n_eMin" value="0.10" step="0.01"></div>
+        </div>
+        <div class="field"><label>能量上界 <span class="sym">E<sub>max</sub></span> (eV)</label>
+          <div class="slider-row"><input type="range" id="s_eMax" min="4" max="40" step="0.5" value="15"><input type="number" id="n_eMax" value="15.0" step="0.5"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>网格点数</label><input type="number" id="n_nPts" value="1200" step="100" min="100"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 上传 -->
+  <div class="sec" id="secUpload" style="display:none">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      上传光谱
+    </div>
+    <div class="sec-body">
+      <div class="upload-zone" id="uploadZone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <div>点击或拖放光谱文件</div>
+        <div class="hint">CSV / TXT · 两列(能量, 信号)</div>
+        <div class="filename" id="fileName"></div>
+      </div>
+      <input type="file" id="fileInput" accept=".csv,.txt,.dat" style="display:none">
+      <div class="field"><label>信号类型</label>
+        <select id="selUpSignal">
+          <option value="reflectance">反射率 R</option>
+          <option value="extinction">消光系数 k</option>
+          <option value="epsilon2">介电虚部 ε₂</option>
+        </select>
+      </div>
+      <div class="field"><label>能量单位</label>
+        <select id="selUpUnit">
+          <option value="eV">eV</option>
+          <option value="nm">nm(波长)</option>
+          <option value="um">µm(波长)</option>
+          <option value="cm-1">cm⁻¹</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通道 -->
+  <div class="sec">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      反演通道
+    </div>
+    <div class="chan-cards" id="chanCards">
+      <div class="chan-card active" data-channel="reflectance">
+        <div class="t">R(ω) <span style="color:var(--text-3)">→</span> <span class="in-out">n, k, ε₁, ε₂</span></div>
+        <div class="d">最易测量的反射率 → 全套光学常数(相位由 KK 恢复)</div>
+      </div>
+      <div class="chan-card" data-channel="extinction">
+        <div class="t">k(ω) <span style="color:var(--text-3)">→</span> <span class="in-out">n, ε₁, ε₂, R</span></div>
+        <div class="d">吸收谱给 k → 色散关系推出 n</div>
+      </div>
+      <div class="chan-card" data-channel="epsilon2">
+        <div class="t">ε₂(ω) <span style="color:var(--text-3)">→</span> <span class="in-out">ε₁, n, k, R</span></div>
+        <div class="d">介电虚部 → 实部(最"干净"的通道)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KK 设置 -->
+  <div class="sec">
+    <div class="sec-title collapsible" id="kkSetToggle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      KK 数值设置
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+    <div class="sec-collapsible" id="kkSetBody">
+      <div class="field"><label>积分方法</label>
+        <select id="selMethod">
+          <option value="staggered">交错网格(推荐)</option>
+          <option value="maclaurin">Maclaurin 奇点减除</option>
+          <option value="trapezoid_skip">梯形跳过(对照)</option>
+        </select>
+      </div>
+      <div class="field"><label>低频外推 (ω → 0)</label>
+        <select id="selLow">
+          <option value="zero">Zero — 绝缘体 / 半导体</option>
+          <option value="drude">Drude 1/ω — 金属</option>
+          <option value="const">Constant</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>高频外推</label>
+          <select id="selHigh">
+            <option value="power_law">幂律(自动拟合)</option>
+            <option value="const">常数</option>
+            <option value="none">无</option>
+          </select>
+        </div>
+        <div class="field"><label>外推倍数</label><input type="number" id="nExt" value="10" step="5" min="1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 运行与状态 -->
+  <div class="sec">
+    <div class="sec-body">
+      <button class="btn btn-primary" id="btnRun">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" style="vertical-align:-1px;margin-right:6px"><polygon points="6 3 20 12 6 21"/></svg>
+        运行 KK 反演
+      </button>
+      <div class="statusbar" id="statusBox"><span class="dot"></span><span id="statusText">就绪</span></div>
+      <div class="badges" id="badgeRow"></div>
+    </div>
+  </div>
+
+  <!-- 讲解卡 -->
+  <div class="sec">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      原理讲解
+    </div>
+    <div class="explain-card">
+      <div class="formula" id="explainFormula"></div>
+      <ul id="explainTips"></ul>
+    </div>
+  </div>
+
+</aside>
+
+<!-- ======== 主区 ======== -->
+<main class="main">
+
+  <div class="viewbar" id="viewBar">
+    <button class="tab active" data-pane="pane_nk">n, k</button>
+    <button class="tab" data-pane="pane_eps">ε₁, ε₂</button>
+    <button class="tab" data-pane="pane_rt">R, θ</button>
+    <button class="tab" data-pane="pane_err">误差分析</button>
+    <button class="tab" data-pane="pane_comp">对比模式</button>
+    <button class="tab" data-pane="pane_sweep">截断实验</button>
+  </div>
+
+  <div class="plot-card">
+
+    <!-- n,k -->
+    <div class="pane-wrap active" id="pane_nk">
+      <div class="pane-chart" id="chart_nk"></div>
+      <div class="pane-note">虚线为解析模型参考;拖动左侧滑杆,参考线即时联动,KK 曲线自动跟进。</div>
+    </div>
+
+    <!-- eps -->
+    <div class="pane-wrap" id="pane_eps">
+      <div class="pane-chart" id="chart_eps"></div>
+      <div class="pane-note">ε₁ 在共振附近剧烈色散;金属在 ω ≈ ωₚ 处过零(等离子体边)。</div>
+    </div>
+
+    <!-- R,θ -->
+    <div class="pane-wrap" id="pane_rt">
+      <div class="pane-chart" id="chart_rt"></div>
+      <div class="pane-note">θ 为反射相位;R 通道中它正是由 KK 从 ln|r̃| 恢复出来的量。</div>
+    </div>
+
+    <!-- 误差 -->
+    <div class="pane-wrap" id="pane_err">
+      <div class="pane-chart" id="chart_err"></div>
+      <div class="pane-note">对数纵轴的相对误差;k 在高能端趋零,其逐点相对误差会被放大,属于度量特性而非算法失效。</div>
+    </div>
+
+    <!-- 对比 -->
+    <div class="pane-wrap" id="pane_comp">
+      <div class="pane-toolbar">
+        <span class="lbl">叠加配置:</span>
+        <div class="chips" id="compChips">
+          <button class="chip active" data-config="def">工程默认<span class="mono">交错+zero</span></button>
+          <button class="chip active" data-config="mac0">Maclaurin<span class="mono">+zero</span></button>
+          <button class="chip" data-config="drudeX">Drude 外推<span class="mono">交错+1/ω</span></button>
+          <button class="chip" data-config="wide">宽外推<span class="mono">Mcl+×100</span></button>
+        </div>
+        <span class="lbl" style="margin-left:8px">对比量:</span>
+        <div class="chips" id="qtyChips">
+          <button class="chip active" data-qty="n">n</button>
+          <button class="chip" data-qty="k">k</button>
+          <button class="chip" data-qty="eps1">ε₁</button>
+          <button class="chip" data-qty="eps2">ε₂</button>
+        </div>
+      </div>
+      <div class="pane-chart" id="chart_comp"></div>
+      <div class="pane-note" id="compNote">不同方法/外推的 KK 结果叠画;下方面板为与解析解之差。外推不当造成的系统偏差一目了然。</div>
+    </div>
+
+    <!-- 截断 -->
+    <div class="pane-wrap" id="pane_sweep">
+      <div class="pane-toolbar">
+        <span class="lbl">扫描 E<sub>min</sub> 至:</span>
+        <input type="number" id="swTo" value="2.0" step="0.5" style="width:74px">
+        <span class="lbl">eV</span>
+        <span class="lbl" style="margin-left:10px">扫描点数:</span>
+        <input type="number" id="swN" value="8" step="1" min="3" max="24" style="width:60px">
+        <span class="lbl" style="margin-left:10px">网格:</span>
+        <input type="number" id="swPts" value="800" step="100" min="200" max="4000" style="width:74px">
+        <button class="btn btn-outline" id="btnSweep" style="width:auto;padding:7px 14px;margin-left:8px">运行扫描</button>
+      </div>
+      <div class="pane-chart" id="chart_sweep"></div>
+      <div class="pane-note">KK 积分要求全谱:逐步抬高截断下界 E<sub>min</sub>,观察低频谱重缺失如何推高误差(上:误差响应;下:最差点的残差曲线)。指标已剔除边界 5 点以排除首点伪影。</div>
+    </div>
+
+  </div>
+</main>
+
+</div>
+
+<div id="toastBox"></div>
+
+<script>
+"use strict";
+/* =========================================================================
+   状态
+   ========================================================================= */
+const S = {
+  source: "generate",        // generate | upload
+  model: "lorentz",          // lorentz | drude | tauc-lorentz
+  channel: "reflectance",
+  gen: null,                 // /api/generate 结果
+  result: null,              // /api/analyze 结果
+  uploaded: null,            // {energy, signal}
+  previewExact: null,        // 前端即时解析参考(Lorentz/Drude)
+  compCache: new Map(),
+  compQty: "n",
+  lastRunMs: 0,
+  seq: 0,                    // 管线序号,丢弃过期响应
+};
+
+const abortKK = { ctrl: null };
+const scheduleKK = debounce(() => runPipeline(), 300);
+
+/* =========================================================================
+   通用小工具
+   ========================================================================= */
+function setSlider(prefix, value) { // prefix 如 "s_wp"/"n_wp" 共用前缀
+  const r = $("s_" + prefix), n = $("n_" + prefix);
+  if (!r || !n) return;
+  r.value = value;
+  const step = parseFloat(r.step) || 1;
+  const dec = (String(step).split(".")[1] || "").length;
+  n.value = parseFloat(value).toFixed(dec);
+  paintTrack(r);
+}
+
+function modelParams() {
+  if (S.model === "drude") return { wp: +$("s_dwp").value, gamma: +$("s_dg").value };
+  if (S.model === "tauc-lorentz") return { Eg: +$("tl_s_Eg").value, E0: +$("tl_s_E0").value, A: +$("tl_A").value, C: +$("tl_C").value };
+  return { wp: +$("s_wp").value, w0: +$("s_w0").value, gamma: +$("s_g").value };
+}
+
+function kkSettings() {
+  return {
+    method: $("selMethod").value,
+    low_extrap: $("selLow").value,
+    high_extrap: $("selHigh").value,
+    high_power: 3.0,
+    ext_factor: +$("nExt").value,
+  };
+}
+
+function energyRange() {
+  const eMin = +$("s_eMin").value, eMax = +$("s_eMax").value;
+  return { e_min: Math.min(eMin, eMax - 0.5), e_max: eMax, n_points: Math.min(Math.max(+$("n_nPts").value || 1200, 100), 6000) };
+}
+
+/* =========================================================================
+   状态条与徽章
+   ========================================================================= */
+function setStatus(kind, text) {
+  const box = $("statusBox");
+  box.className = "statusbar show " + kind;
+  $("statusText").textContent = text;
+}
+
+function clearStatus() { $("statusBox").className = "statusbar"; }
+
+function setBadges() {
+  const row = $("badgeRow");
+  const parts = [];
+  // 自洽指标(逐点相对 RMS)在 ε₁ 过零处会爆炸,只对 ε₂ 通道展示且如实标注为恒等校验
+  if (S.result && S.result.consistency && S.channel === "epsilon2") {
+    const c = S.result.consistency;
+    const tip = "对 ε₂ 重做同一 KK 变换的数值可重复性检查(恒等校验,非独立物理检验)";
+    parts.push(`<span class="badge ${c.pass ? "ok" : "warn"}" title="${tip}">可重复性 ${c.rms_error >= 0 ? pct(c.rms_error) : "N/A"}</span>`);
+  }
+  if (S.lastRunMs) parts.push(`<span class="badge plain" title="最近一次 KK 反演耗时">${S.lastRunMs.toFixed(0)} ms</span>`);
+  row.innerHTML = parts.join("");
+}
+
+/* =========================================================================
+   讲解卡(按通道切换公式)
+   ========================================================================= */
+const EXPLAIN = {
+  reflectance: {
+    formula: "$$\\theta(\\omega)=-\\dfrac{2\\omega}{\\pi}\\,\\mathcal{P}\\!\\int_0^\\infty \\dfrac{\\ln|\\tilde r(\\omega')|}{\\omega'^2-\\omega^2}\\,d\\omega'$$",
+    tips: [
+      "<b>只测 R 也能得全套光学常数</b>:相位 θ 由 KK 从 ln|r̃| 恢复,再经 Fresnel 反解 ñ。",
+      "金属场景请把低频外推切到 <b>Drude</b>(ω→0 时 R→1,这段谱重很重要)。",
+      "R→k 在高能端 k→0 处相对误差被放大——看绝对误差更合理。",
+    ],
+  },
+  extinction: {
+    formula: "$$n(\\omega)-1=\\dfrac{2}{\\pi}\\,\\mathcal{P}\\!\\int_0^\\infty \\dfrac{\\omega'\\,k(\\omega')}{\\omega'^2-\\omega^2}\\,d\\omega'$$",
+    tips: [
+      "<b>吸收谱 → 色散</b>:n−1 由 k 的全谱积分给出。",
+      "低频尾贡献最大(金属 k ∝ 1/√ω),低频缺失会直接进入 n 的误差。",
+    ],
+  },
+  epsilon2: {
+    formula: "$$\\varepsilon_1(\\omega)-1=\\dfrac{2}{\\pi}\\,\\mathcal{P}\\!\\int_0^\\infty \\dfrac{\\omega'\\,\\varepsilon_2(\\omega')}{\\omega'^2-\\omega^2}\\,d\\omega'$$",
+    tips: [
+      "<b>最干净的通道</b>:ε₂ 常由吸收谱或椭偏直接给出,且非负有明确物理约束。",
+      "ε₁ 在等离子体频率附近过零,该处逐点相对误差没有意义(看 L² 或绝对误差)。",
+    ],
+  },
+};
+
+/* 纯 HTML 备用公式(KaTeX 全部 CDN 失败时显示,零网络依赖) */
+const FORMULA_HTML = {
+  reflectance: `<span class="mathfb"><i>θ</i>(<i>ω</i>) = −<span class="fr"><span class="n">2<i>ω</i></span><span class="d">π</span></span> <i>P</i>∫<sub>0</sub><sup>∞</sup> <span class="fr"><span class="n">ln|<i>r̃</i>(<i>ω</i>′)|</span><span class="d"><i>ω</i>′<sup>2</sup> − <i>ω</i><sup>2</sup></span></span> d<i>ω</i>′</span>`,
+  extinction: `<span class="mathfb"><i>n</i>(<i>ω</i>) − 1 = <span class="fr"><span class="n">2</span><span class="d">π</span></span> <i>P</i>∫<sub>0</sub><sup>∞</sup> <span class="fr"><span class="n"><i>ω</i>′ <i>k</i>(<i>ω</i>′)</span><span class="d"><i>ω</i>′<sup>2</sup> − <i>ω</i><sup>2</sup></span></span> d<i>ω</i>′</span>`,
+  epsilon2: `<span class="mathfb"><i>ε</i><sub>1</sub>(<i>ω</i>) − 1 = <span class="fr"><span class="n">2</span><span class="d">π</span></span> <i>P</i>∫<sub>0</sub><sup>∞</sup> <span class="fr"><span class="n"><i>ω</i>′ <i>ε</i><sub>2</sub>(<i>ω</i>′)</span><span class="d"><i>ω</i>′<sup>2</sup> − <i>ω</i><sup>2</sup></span></span> d<i>ω</i>′</span>`,
+};
+
+function updateExplain() {
+  const e = EXPLAIN[S.channel];
+  const el = $("explainFormula");
+  $("explainTips").innerHTML = e.tips.map(t => `<li>${t}</li>`).join("");
+
+  const applyKatex = () => {
+    const cur = EXPLAIN[S.channel]; // 回调执行时以当前通道为准
+    el.innerHTML = cur.formula;
+    renderMathInElement(el, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "\\(", right: "\\)", display: false },
+      ],
+    });
+  };
+  const applyFallback = () => {
+    el.innerHTML = FORMULA_HTML[S.channel];
+  };
+
+  withKatex(applyKatex, applyFallback);
+}
+
+/* =========================================================================
+   数据管线:生成 → KK 反演
+   ========================================================================= */
+async function generateData() {
+  const p = modelParams(), er = energyRange();
+  const body = Object.assign({ model: S.model, n_points: er.n_points, e_min: er.e_min, e_max: er.e_max }, p);
+  S.gen = await fetchJSON("/api/generate", body);
+  return S.gen;
+}
+
+async function analyzeData(gen) {
+  if (abortKK.ctrl) abortKK.ctrl.abort();
+  const ctrl = new AbortController();
+  abortKK.ctrl = ctrl;
+
+  const kk = kkSettings();
+  let body;
+  if (S.source === "generate") {
+    body = { input_type: "generate", channel: S.channel, generated: gen, ...kk };
+  } else {
+    if (!S.uploaded) throw new Error("请先上传光谱文件");
+    body = {
+      input_type: "upload", channel: S.channel, data: convertUpload(), ...kk,
+    };
+  }
+  const out = await fetchJSON("/api/analyze", body, ctrl.signal);
+  if (out.error) throw new Error(out.error);
+  return out;
+}
+
+function convertUpload() {
+  const unit = $("selUpUnit").value;
+  let energy = S.uploaded.energy;
+  if (unit === "nm") energy = energy.map(e => 1239.84193 / Math.max(e, 1e-12));
+  else if (unit === "um") energy = energy.map(e => 1239.84193 / (Math.max(e, 1e-12) * 1000));
+  else if (unit === "cm-1") energy = energy.map(e => 1.23984193e-4 * e);
+  energy = energy.map(e => Math.max(e, 1e-6));
+  const sig = S.uploaded.signal;
+  const order = energy.map((_, i) => i).sort((a, b) => energy[a] - energy[b]);
+  return { energy: order.map(i => energy[i]), signal: order.map(i => sig[i]) };
+}
+
+async function runPipeline() {
+  const seq = ++S.seq;
+  setStatus("busy", "KK 反演计算中…");
+  const t0 = performance.now();
+  try {
+    if (S.source === "generate") await generateData();
+    const out = await analyzeData(S.gen);
+    if (seq !== S.seq) return; // 已有更新的请求,丢弃过期结果
+    S.result = out;
+    S.lastRunMs = performance.now() - t0;
+    drawActivePane();
+    setBadges();
+    const c = S.result.consistency;
+    setStatus("ok", `完成 · ${S.result.energy.length} 点 · 耗时 ${S.lastRunMs.toFixed(0)} ms`);
+  } catch (err) {
+    if (err.name === "AbortError") return;
+    if (seq !== S.seq) return;
+    setStatus("err", "❌ " + err.message);
+  }
+}
+
+/* 前端即时解析参考(Lorentz/Drude 拖动零延迟) */
+function updatePreview() {
+  if (S.source !== "generate") return;
+  const er = energyRange(), p = modelParams();
+  const omega = Array.from({ length: Math.min(er.n_points, 800) },
+    (_, i) => er.e_min + (er.e_max - er.e_min) * i / (Math.min(er.n_points, 800) - 1));
+  if (S.model === "lorentz") S.previewExact = { omega, ...lorentzJS(omega, p.wp, p.w0, p.gamma) };
+  else if (S.model === "drude") S.previewExact = { omega, ...drudeJS(omega, p.wp, p.gamma) };
+  else S.previewExact = null;
+  drawActivePane();
+}
+
+/* =========================================================================
+   绘图
+   ========================================================================= */
+function exactRef(key) {
+  // 优先用服务端精确值,等待期间用前端预览
+  if (S.result && S.result["exact_" + key]) return { x: S.result.energy, y: S.result["exact_" + key] };
+  if (S.previewExact && S.previewExact[key]) return { x: S.previewExact.omega, y: S.previewExact[key] };
+  return null;
+}
+
+function drawPane_nk() {
+  const d = S.result, tr = [];
+  const exN = exactRef("n"), exK = exactRef("k");
+  if (exN) tr.push(lineTrace(exN.x, exN.y, "n (解析)", KKC.exact, 1.6, "dash"));
+  if (exK) tr.push(lineTrace(exK.x, exK.y, "k (解析)", KKC.exact, 1.6, "dot"));
+  if (d) {
+    tr.push(lineTrace(d.energy, d.n, "n (KK)", KKC.n, 2.2));
+    tr.push(lineTrace(d.energy, d.k, "k (KK)", KKC.k, 2.2));
+  }
+  renderPlot("chart_nk", tr.length ? tr : emptyHint("拖动滑杆或点击「运行 KK 反演」"),
+    { yaxis: { title: { text: "n, k", font: { size: 13, color: "#475569" } }, gridcolor: "#eef2f7", zerolinecolor: "#e2e8f0", linecolor: "#e2e8f0", ticks: "outside", tickcolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, automargin: true } });
+}
+
+function drawPane_eps() {
+  const d = S.result, tr = [];
+  const ex1 = exactRef("eps1"), ex2 = exactRef("eps2");
+  if (ex1) tr.push(lineTrace(ex1.x, ex1.y, "ε₁ (解析)", KKC.exact, 1.6, "dash"));
+  if (ex2) tr.push(lineTrace(ex2.x, ex2.y, "ε₂ (解析)", KKC.exact, 1.6, "dot"));
+  if (d) {
+    tr.push(lineTrace(d.energy, d.epsilon1, "ε₁ (KK)", KKC.eps1, 2.2));
+    tr.push(lineTrace(d.energy, d.epsilon2, "ε₂ (KK)", KKC.eps2, 2.2));
+  }
+  renderPlot("chart_eps", tr.length ? tr : emptyHint("拖动滑杆或点击「运行 KK 反演」"), {});
+}
+
+function drawPane_rt() {
+  const d = S.result, tr = [];
+  const exR = exactRef("R"), exT = exactRef("theta");
+  if (exR) tr.push(lineTrace(exR.x, exR.y, "R (解析)", KKC.exact, 1.6, "dash"));
+  if (exT) tr.push({ ...lineTrace(exT.x, exT.y, "θ (解析)", KKC.exact, 1.6, "dot"), yaxis: "y2" });
+  if (d) {
+    if (d.R && d.R.length) tr.push(lineTrace(d.energy, d.R, "R", KKC.R, 2.2));
+    if (d.theta && d.theta.length) tr.push({ ...lineTrace(d.energy, d.theta, "θ (rad)", KKC.theta, 2.2), yaxis: "y2" });
+  }
+  renderPlot("chart_rt", tr.length ? tr : emptyHint("拖动滑杆或点击「运行 KK 反演」"), plotLayoutDual({}));
+}
+
+function drawPane_err() {
+  const d = S.result;
+  if (!d || !d.exact_n) {
+    renderPlot("chart_err", emptyHint("误差分析需要生成模式(有解析参考);上传模式请用「对比模式」比较不同配置"), {});
+    return;
+  }
+  const err = (a, b, floor) => a.map((v, i) => 100 * Math.abs(v - b[i]) / Math.max(Math.abs(b[i]), floor));
+  const tr = [
+    { ...lineTrace(d.energy, err(d.n, d.exact_n, 1e-10), "n 相对误差 (%)", KKC.n, 1.8) },
+    { ...lineTrace(d.energy, err(d.k, d.exact_k, 0.01), "k 混合误差 (%)", KKC.k, 1.8) },
+    { ...lineTrace(d.energy, err(d.epsilon1, d.exact_eps1, 1e-10), "ε₁ 相对误差 (%)", KKC.eps1, 1.8) },
+  ];
+  renderPlot("chart_err", tr, { yaxis: { type: "log", title: { text: "相对误差 (%)", font: { size: 13, color: "#475569" } }, gridcolor: "#eef2f7", linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, automargin: true } });
+}
+
+/* ---- 对比模式 ---- */
+const COMP_CONFIGS = {
+  def:    { name: "工程默认", method: "staggered", low_extrap: "zero", high_extrap: "power_law", ext_factor: 10 },
+  mac0:   { name: "Maclaurin", method: "maclaurin", low_extrap: "zero", high_extrap: "power_law", ext_factor: 10 },
+  drudeX: { name: "Drude 外推", method: "staggered", low_extrap: "drude", high_extrap: "power_law", ext_factor: 10 },
+  wide:   { name: "宽外推 ×100", method: "maclaurin", low_extrap: "drude", high_extrap: "power_law", ext_factor: 100 },
+};
+
+function compDataKey() {
+  if (S.source === "generate") {
+    const p = modelParams();
+    return `gen|${S.model}|${JSON.stringify(p)}|${JSON.stringify(energyRange())}|${S.channel}`;
+  }
+  return S.uploaded ? `up|${$("selUpSignal").value}|${$("selUpUnit").value}|${S.uploaded.energy.length}` : "";
+}
+
+function dataSignature() { return compDataKey(); }
+
+async function runComparison() {
+  const sel = [...document.querySelectorAll("#compChips .chip.active")].map(c => c.dataset.config);
+  if (!sel.length) { renderPlot("chart_comp", emptyHint("请至少选择一个配置"), {}); return; }
+  if (S.source === "generate") { if (!S.gen) await generateData(); }
+  else if (!S.uploaded) { renderPlot("chart_comp", emptyHint("请先上传光谱文件"), {}); return; }
+
+  const key = dataSignature();
+  setStatus("busy", "对比计算中…");
+  try {
+    await Promise.all(sel.map(async id => {
+      const ck = key + "|" + id;
+      if (S.compCache.has(ck)) return;
+      const body = S.source === "generate"
+        ? { input_type: "generate", channel: S.channel, generated: S.gen, ...COMP_CONFIGS[id] }
+        : { input_type: "upload", channel: S.channel, data: convertUpload(), ...COMP_CONFIGS[id] };
+      S.compCache.set(ck, await fetchJSON("/api/analyze", body));
+    }));
+  } catch (err) {
+    setStatus("err", "❌ " + err.message);
+    return;
+  }
+  drawComparison(sel);
+  setStatus("ok", `对比完成 · ${sel.length} 组配置`);
+}
+
+function drawComparison(sel) {
+  const qty = S.compQty;
+  const qKey = { n: "n", k: "k", eps1: "epsilon1", eps2: "epsilon2" }[qty];
+  const qName = { n: "n", k: "k", eps1: "ε₁", eps2: "ε₂" }[qty];
+  const x = S.result ? S.result.energy : (S.gen ? S.gen.omega : null);
+  if (!x) return;
+
+  const exact = S.source === "generate" && S.gen
+    ? (qty === "n" ? S.gen.n : qty === "k" ? S.gen.k : qty === "eps1" ? S.gen.eps1 : S.gen.eps2)
+    : null;
+
+  const tr = [];
+  sel.forEach((id, i) => {
+    const r = S.compCache.get(dataSignature() + "|" + id);
+    if (!r) return;
+    const color = COMP_PALETTE[i % COMP_PALETTE.length];
+    tr.push(lineTrace(r.energy, r[qKey], `${qName} · ${COMP_CONFIGS[id].name}`, color, 2));
+    const base = exact || S.compCache.get(dataSignature() + "|" + sel[0])[qKey];
+    const res = r[qKey].map((v, j) => v - base[j]);
+    tr.push({
+      x: r.energy, y: res, name: `Δ(${COMP_CONFIGS[id].name}${exact ? "−解析" : "−基准"})`,
+      line: { color, width: 1.4 }, xaxis: "x", yaxis: "y2",
+      mode: "lines", type: "scatter",
+    });
+  });
+
+  renderPlot("chart_comp", tr, {
+    yaxis: { title: { text: qName, font: { size: 13, color: "#475569" } }, domain: [0.42, 1], gridcolor: "#eef2f7", linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, automargin: true },
+    yaxis2: { title: { text: exact ? "Δ(绝对)" : "Δ(相对基准)", font: { size: 12, color: "#475569" } }, domain: [0, 0.34], gridcolor: "#eef2f7", linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, zerolinecolor: "#cbd5e1", zerolinewidth: 1, automargin: true },
+    xaxis: { anchor: "y2", title: { text: "能量 (eV)", font: { size: 13, color: "#475569" } }, gridcolor: "#eef2f7", linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, automargin: true },
+    legend: { orientation: "h", x: 0, y: 1.16, font: { size: 11 } },
+  });
+  $("compNote").textContent = S.source === "generate"
+    ? "上:各配置叠加对比;下:与解析解之差(绝对)。外推/方法不当的系统偏差在此显形。"
+    : "上:各配置叠加对比;下:与第一个所选配置之差(上传模式无解析参考)。";
+}
+
+/* ---- 截断实验 ---- */
+async function runSweep() {
+  if (S.source !== "generate") { toast("截断实验仅支持生成模式(需要解析参考)", "err"); return; }
+  const eTo = +$("swTo").value, nS = Math.round(+$("swN").value), pts = Math.round(+$("swPts").value);
+  const er = energyRange();
+  const from = Math.max(er.e_min, 0.02);
+  const to = Math.min(eTo, er.e_max - 0.5);
+  const list = Array.from({ length: nS }, (_, i) => from + (to - from) * i / (nS - 1));
+
+  const btn = $("btnSweep");
+  btn.disabled = true;
+  setStatus("busy", `截断扫描中(${nS} 点 × ${pts} 网格)…`);
+  const t0 = performance.now();
+  try {
+    const out = await fetchJSON("/api/sweep", {
+      model: S.model, params: modelParams(),
+      e_max: er.e_max, n_points: pts,
+      channel: S.channel, kk: kkSettings(),
+      e_min_list: list,
+    });
+    drawSweep(out);
+    setStatus("ok", `扫描完成 · 耗时 ${(performance.now() - t0).toFixed(0)} ms`);
+  } catch (err) {
+    setStatus("err", "❌ " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function drawSweep(out) {
+  const sw = out.sweep;
+  const worst = sw.reduce((a, b) => (b.l2 > a.l2 ? b : a), sw[0]);
+  const isMcl = kkSettings().method === "maclaurin";
+  // 对数轴显式量程(规避 Plotly 对数轴自动量程异常扩张)
+  const yTopVals = sw.flatMap(p => [p.l2 * 100, p.rms_pw * 100]);
+  const yMax = Math.max(...yTopVals), yMin = Math.min(...yTopVals);
+  const resVals = out.rep.kk.map((v, i) => 100 * Math.abs(v - out.rep.exact[i]));
+  const rMax = Math.max(...resVals), rMin = Math.min(...resVals.filter(v => v > 0));
+  const tr = [
+    {
+      x: sw.map(p => p.e_min), y: sw.map(p => 100 * p.l2),
+      mode: "lines+markers", name: "L² 误差 (%)",
+      line: { color: KKC.accent, width: 2.2 },
+      marker: { size: 8, color: KKC.accent },
+      hovertemplate: "E_min=%{x:.3f} eV<br>L²=%{y:.2f}%<extra></extra>",
+    },
+    {
+      x: sw.map(p => p.e_min), y: sw.map(p => 100 * p.rms_pw),
+      mode: "lines+markers", name: "逐点 RMS (%)",
+      line: { color: KKC.k, width: 1.6, dash: "dot" },
+      marker: { size: 6, color: KKC.k },
+      hovertemplate: "E_min=%{x:.3f} eV<br>pwRMS=%{y:.2f}%<extra></extra>",
+    },
+    {
+      x: out.rep.energy, y: resVals,
+      name: `|残差| @ E_min=${worst.e_min.toFixed(2)} eV`,
+      line: { color: KKC.eps1, width: 1.4 }, xaxis: "x", yaxis: "y2",
+      hovertemplate: "E=%{x:.2f} eV<br>|Δ|=%{y:.2f}%<extra></extra>",
+    },
+  ];
+  renderPlot("chart_sweep", tr, {
+    xaxis: { anchor: "y2", title: { text: "截断下界 / 能量 (eV)", font: { size: 13, color: "#475569" } }, gridcolor: "#eef2f7", linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, zeroline: false, automargin: true },
+    yaxis: { type: "log", autorange: false, domain: [0.42, 1], range: [Math.log10(yMin * 0.5), Math.log10(yMax * 1.5)], title: { text: "相对误差 (%)", font: { size: 13, color: "#475569" } }, gridcolor: "#eef2f7", linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, automargin: true },
+    yaxis2: { type: "log", autorange: false, domain: [0, 0.34], range: [Math.log10(rMin * 0.4), Math.log10(rMax * 1.6)], title: { text: "残差 (%)", font: { size: 12, color: "#475569" } }, gridcolor: "#eef2f7", linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, zeroline: false, automargin: true },
+    legend: { orientation: "h", x: 0, y: 1.16, font: { size: 11 } },
+    annotations: [{
+      x: worst.e_min, y: 100 * worst.l2,
+      text: ` 最差 ${worst.e_min.toFixed(2)} eV → ${pct(worst.l2)} `,
+      showarrow: true, arrowcolor: "#94a3b8", font: { size: 11, color: "#475569" },
+      bgcolor: "#f8faff", bordercolor: "#e2e8f0", borderpad: 3,
+    }],
+  });
+  toast(`E_min 从 ${sw[0].e_min.toFixed(2)} 抬到 ${worst.e_min.toFixed(2)} eV 时误差最大达 ${pct(worst.l2)}`, "ok");
+  if (isMcl) toast("提示:Maclaurin 扫描较慢;缩窄网格或换交错网格可加速", "", 4000);
+}
+
+/* =========================================================================
+   视图切换
+   ========================================================================= */
+const DRAWERS = {
+  pane_nk: drawPane_nk, pane_eps: drawPane_eps, pane_rt: drawPane_rt,
+  pane_err: drawPane_err, pane_comp: () => runComparison(), pane_sweep: () => {},
+};
+
+function drawActivePane() {
+  const id = document.querySelector("#viewBar .tab.active").dataset.pane;
+  DRAWERS[id]();
+}
+
+document.querySelectorAll("#viewBar .tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll("#viewBar .tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".pane-wrap").forEach(p => p.classList.remove("active"));
+    tab.classList.add("active");
+    $(tab.dataset.pane).classList.add("active");
+    drawActivePane();
+  });
+});
+
+/* =========================================================================
+   控件事件
+   ========================================================================= */
+// 数据源
+document.querySelectorAll("#sourceSeg .seg-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("#sourceSeg .seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    S.source = b.dataset.source;
+    $("secGenerate").style.display = S.source === "generate" ? "" : "none";
+    $("secUpload").style.display = S.source === "upload" ? "" : "none";
+    if (S.source === "upload") setStatus("warn", "上传数据后点击「运行 KK 反演」");
+    else scheduleKK();
+  });
+});
+
+// 模型
+document.querySelectorAll("#modelSeg .seg-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("#modelSeg .seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    S.model = b.dataset.model;
+    $("paramLorentz").style.display = S.model === "lorentz" ? "" : "none";
+    $("paramDrude").style.display = S.model === "drude" ? "" : "none";
+    $("paramTauc").style.display = S.model === "tauc-lorentz" ? "" : "none";
+    if (S.model === "drude" && $("selLow").value !== "drude") {
+      $("selLow").value = "drude";
+      toast("检测到 Drude 金属:低频外推已自动切换为 Drude(1/ω)", "ok");
+    }
+    S.compCache.clear();
+    updatePreview();
+    scheduleKK();
+  });
+});
+
+// 金属预设
+document.querySelectorAll("#metalChips .chip").forEach(c => {
+  c.addEventListener("click", () => {
+    document.querySelectorAll("#metalChips .chip").forEach(x => x.classList.remove("active"));
+    c.classList.add("active");
+    setSlider("dwp", c.dataset.wp);
+    setSlider("dg", c.dataset.g);
+    if ($("selLow").value !== "drude") { $("selLow").value = "drude"; }
+    S.compCache.clear();
+    updatePreview();
+    scheduleKK();
+  });
+});
+
+// 通道
+document.querySelectorAll("#chanCards .chan-card").forEach(c => {
+  c.addEventListener("click", () => {
+    document.querySelectorAll("#chanCards .chan-card").forEach(x => x.classList.remove("active"));
+    c.classList.add("active");
+    S.channel = c.dataset.channel;
+    updateExplain();
+    S.compCache.clear();
+    scheduleKK();
+  });
+});
+
+// KK 设置变化 → 重算
+["selMethod", "selLow", "selHigh", "nExt"].forEach(id => {
+  $(id).addEventListener("change", () => { S.compCache.clear(); scheduleKK(); });
+});
+
+// 高级设置折叠
+$("kkSetToggle").addEventListener("click", () => {
+  $("kkSetToggle").classList.toggle("open");
+  $("kkSetBody").classList.toggle("open");
+});
+
+// 生成模式滑杆(全部联动)
+const liveIds = [
+  ["s_wp", "n_wp"], ["s_w0", "n_w0"], ["s_g", "n_g"],
+  ["s_dwp", "n_dwp"], ["s_dg", "n_dg"],
+  ["tl_s_Eg", "tl_n_Eg"], ["tl_s_E0", "tl_n_E0"],
+  ["s_eMin", "n_eMin"], ["s_eMax", "n_eMax"],
+];
+liveIds.forEach(([r, n]) => {
+  bindSlider(r, n, () => {
+    S.compCache.clear();
+    updatePreview();
+    scheduleKK();
+  });
+});
+[$("tl_A"), $("tl_C"), $("n_nPts")].forEach(el => {
+  el.addEventListener("change", () => { S.compCache.clear(); scheduleKK(); });
+});
+
+// 运行按钮
+$("btnRun").addEventListener("click", () => { scheduleKK.cancel(); runPipeline(); });
+
+// 上传
+$("uploadZone").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", e => { if (e.target.files.length) readFile(e.target.files[0]); });
+$("uploadZone").addEventListener("dragover", e => { e.preventDefault(); $("uploadZone").classList.add("dragover"); });
+$("uploadZone").addEventListener("dragleave", () => $("uploadZone").classList.remove("dragover"));
+$("uploadZone").addEventListener("drop", e => {
+  e.preventDefault(); $("uploadZone").classList.remove("dragover");
+  if (e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]);
+});
+
+function readFile(file) {
+  $("fileName").textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const lines = e.target.result.trim().split("\n")
+      .filter(l => l.trim() && !l.startsWith("#") && !l.startsWith("//"));
+    const rows = lines.map(l => l.split(/[,\t\s;]+/).map(Number))
+      .filter(r => r.length >= 2 && isFinite(r[0]) && isFinite(r[1]));
+    if (rows.length < 10) { toast("有效数据点不足(≥10)", "err"); return; }
+    S.uploaded = { energy: rows.map(r => r[0]), signal: rows.map(r => r[1]) };
+    $("fileName").textContent = `${file.name}(${rows.length} 点)`;
+    toast(`已载入 ${rows.length} 个数据点,点击「运行 KK 反演」`, "ok");
+  };
+  reader.readAsText(file);
+}
+
+["selUpSignal", "selUpUnit"].forEach(id => $(id).addEventListener("change", () => {
+  if (S.uploaded) runPipeline();
+}));
+
+// 对比模式控件
+document.querySelectorAll("#compChips .chip").forEach(c => {
+  c.addEventListener("click", () => {
+    c.classList.toggle("active");
+    S.compCache.clear();
+    if (document.querySelector("#viewBar .tab.active").dataset.pane === "pane_comp") runComparison();
+  });
+});
+document.querySelectorAll("#qtyChips .chip").forEach(c => {
+  c.addEventListener("click", () => {
+    document.querySelectorAll("#qtyChips .chip").forEach(x => x.classList.remove("active"));
+    c.classList.add("active");
+    S.compQty = c.dataset.qty;
+    const sel = [...document.querySelectorAll("#compChips .chip.active")].map(x => x.dataset.config);
+    if (S.compCache.size && sel.length) drawComparison(sel);
+  });
+});
+$("btnSweep").addEventListener("click", runSweep);
+
+// 窗口自适应
+window.addEventListener("resize", debounce(() => drawActivePane(), 200));
+
+/* =========================================================================
+   启动
+   ========================================================================= */
+paintTrackAll();
+function paintTrackAll() {
+  document.querySelectorAll('input[type="range"]').forEach(paintTrack);
+}
+updateExplain(); // 公式渲染不依赖 Plotly
+
+// 图表等待 Plotly 就绪(head 的 CDN 失败时自动切 BootCDN/unpkg)
+whenPlotly(() => {
+  updatePreview();
+  runPipeline();
+}, () => {
+  setStatus("err", "图表库 Plotly 加载失败,请检查网络后刷新页面");
+  toast("Plotly 加载失败——图表无法显示。请检查网络或更换网络后刷新", "err", 8000);
+});
+</script>
+</body>
+</html>

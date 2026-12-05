@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drude 金属专题 — KK 光谱实验室</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<!-- KaTeX 由 common.js 动态加载(jsdelivr → BootCDN → unpkg 三级回退,全失败降级为纯 HTML 公式) -->
+<script src="/static/js/common.js"></script>
+<link rel="stylesheet" href="/static/css/theme.css">
+</head>
+<body>
+
+<!-- ======== 顶部导航 ======== -->
+<nav class="topnav">
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="18" height="18">
+        <path d="M2 12h3l2-7 3 14 3-10 2 5 2-2h5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="title">KK 光谱实验室</div>
+      <div class="subtitle">Kramers–Kronig 光学常数反演 · 教学演示</div>
+    </div>
+  </div>
+  <div class="nav-links">
+    <a class="nav-link" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-6 3 4 5-8"/></svg>
+      分析工作台
+    </a>
+    <a class="nav-link active" href="/drude">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      Drude 金属专题
+    </a>
+  </div>
+</nav>
+
+<div class="app">
+
+<!-- ======== 侧栏 ======== -->
+<aside class="sidebar">
+
+  <!-- 材料预设 -->
+  <div class="sec">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg>
+      金属预设
+    </div>
+    <div class="chips" id="metalChips">
+      <button class="chip active" data-wp="9.2"  data-g="0.03"><span class="dot" style="background:#c9d1d9"></span>Ag 银</button>
+      <button class="chip" data-wp="8.9"  data-g="0.07"><span class="dot" style="background:#d4a017"></span>Au 金</button>
+      <button class="chip" data-wp="8.5"  data-g="0.08"><span class="dot" style="background:#b87333"></span>Cu 铜</button>
+      <button class="chip" data-wp="14.0" data-g="0.6"><span class="dot" style="background:#a9b2bc"></span>Al 铝</button>
+      <button class="chip" data-wp="5.8"  data-g="0.3"><span class="dot" style="background:#e8b4a0"></span>Na 钠</button>
+      <button class="chip" data-wp="3.9"  data-g="0.4"><span class="dot" style="background:#d1d5db"></span>K 钾</button>
+      <button class="chip" data-wp="6.0"  data-g="1.0"><span class="dot" style="background:#7d8590"></span>Pt 铂</button>
+      <button class="chip" data-wp="7.5"  data-g="0.3"><span class="dot" style="background:#6e7783"></span>Fe 铁</button>
+    </div>
+  </div>
+
+  <!-- 参数 -->
+  <div class="sec">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      Drude 参数
+    </div>
+    <div class="sec-body">
+      <div class="field"><label><span class="sym">ω<sub>p</sub></span> 等离子体频率 (eV)</label>
+        <div class="slider-row"><input type="range" id="s_wp" min="1" max="20" step="0.05" value="9.2"><input type="number" id="n_wp" value="9.20" step="0.05"></div>
+      </div>
+      <div class="field"><label><span class="sym">γ</span> 阻尼 (eV)</label>
+        <div class="slider-row"><input type="range" id="s_g" min="0.005" max="1.2" step="0.005" value="0.03"><input type="number" id="n_g" value="0.030" step="0.005"></div>
+      </div>
+      <div class="field"><label><span class="sym">θ<sub>i</sub></span> 入射角(度)</label>
+        <div class="slider-row"><input type="range" id="s_ang" min="0" max="89" step="1" value="0"><input type="number" id="n_ang" value="0" step="1"></div>
+      </div>
+      <div class="field"><label>偏振</label>
+        <div class="seg" id="polSeg">
+          <button class="seg-btn" data-pol="s">s (TE)</button>
+          <button class="seg-btn" data-pol="p">p (TM)</button>
+          <button class="seg-btn active" data-pol="unpolarized">非偏振</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 能量范围 -->
+  <div class="sec">
+    <div class="sec-title collapsible" id="rangeToggle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-6 3 4 5-8"/></svg>
+      能量范围
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="11" height="11"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+    <div class="sec-collapsible" id="rangeBody">
+      <div class="field"><label>能量下界 (eV)</label>
+        <div class="slider-row"><input type="range" id="s_eMin" min="0.01" max="2" step="0.01" value="0.10"><input type="number" id="n_eMin" value="0.10" step="0.01"></div>
+      </div>
+      <div class="field"><label>能量上界 (eV)</label>
+        <div class="slider-row"><input type="range" id="s_eMax" min="4" max="40" step="0.5" value="15"><input type="number" id="n_eMax" value="15.0" step="0.5"></div>
+      </div>
+      <div class="field"><label>网格点数</label><input type="number" id="n_nPts" value="500" step="50" min="100"></div>
+    </div>
+  </div>
+
+  <!-- KK 对比 -->
+  <div class="sec">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      KK 反演对比
+    </div>
+    <div class="sec-body">
+      <div class="chips">
+        <button class="chip active" id="kkToggle">启用对比<span class="mono">R→KK vs 解析</span></button>
+      </div>
+      <div class="field"><label>低频外推(教学对比)</label>
+        <select id="selLowKK">
+          <option value="drude">Drude 1/ω — 正确选择</option>
+          <option value="zero">Zero — 观察金属下的错误</option>
+          <option value="const">Constant</option>
+        </select>
+      </div>
+      <div class="statusbar" id="statusBox"><span class="dot"></span><span id="statusText">解析曲线实时计算 · 无需服务端</span></div>
+    </div>
+  </div>
+
+  <!-- 讲解 -->
+  <div class="sec">
+    <div class="sec-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      原理讲解
+    </div>
+    <div class="explain-card">
+      <div class="formula" id="explainFormula">$$\varepsilon(\omega)=1-\dfrac{\omega_p^2}{\omega^2+i\gamma\omega}$$</div>
+      <ul>
+        <li><b>ω &lt; ωₚ</b>:ε₁ &lt; 0,电磁波无法传入 → 高反射率(金属光泽的来源)。</li>
+        <li><b>ω &gt; ωₚ</b>:ε₁ &gt; 0 → 金属在紫外端重新变透明。</li>
+        <li><b>ω ≈ ωₚ</b>:ε₁ 过零即<b>等离子体边</b>。</li>
+        <li>拖动滑杆即时更新;KK 反演对比由后端计算(自动防抖)。</li>
+      </ul>
+    </div>
+  </div>
+
+</aside>
+
+<!-- ======== 主区 ======== -->
+<main class="main">
+
+  <!-- 光路图 -->
+  <div class="diagram-card" style="height:250px">
+    <div class="head">
+      <span class="t">光路示意 · 空气 → 金属界面(复 Snell 定律的真实传播方向)</span>
+      <span class="readout" id="readoutAngle">θ_t @ ω≈ωₚ = —</span>
+    </div>
+    <div style="flex:1;min-height:0">
+      <svg id="opticsSvg" viewBox="0 0 700 210" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+
+  <!-- 视图 -->
+  <div class="viewbar" id="viewBar">
+    <button class="tab active" data-pane="pane_eps">ε₁, ε₂ 介电函数</button>
+    <button class="tab" data-pane="pane_nk">n, k, A 光学响应</button>
+    <button class="tab" data-pane="pane_cmp">KK 对比残差</button>
+  </div>
+
+  <div class="plot-card">
+    <div class="pane-wrap active" id="pane_eps">
+      <div class="pane-chart" id="chart_eps"></div>
+      <div class="pane-note" id="note_eps">竖直虚线为等离子体频率 ωₚ:左侧 ε₁&lt;0(高反射),右侧 ε₁&gt;0(透明窗口)。</div>
+    </div>
+    <div class="pane-wrap" id="pane_nk">
+      <div class="pane-chart" id="chart_nk"></div>
+      <div class="pane-note">n, k 为复折射率实/虚部;A = 1 − R 为吸收率(右轴)。</div>
+    </div>
+    <div class="pane-wrap" id="pane_cmp">
+      <div class="pane-chart" id="chart_cmp"></div>
+      <div class="pane-note" id="note_cmp">由 R 出发经 KK 反演(交错网格)与解析 Drude 对比;试试把低频外推切到 Zero,观察金属下的误差。</div>
+    </div>
+  </div>
+
+</main>
+
+</div>
+
+<div id="toastBox"></div>
+
+<script>
+"use strict";
+
+const S = {
+  wp: 9.2, gamma: 0.03, angle: 0, pol: "unpolarized",
+  eMin: 0.1, eMax: 15, nPts: 500,
+  kkOn: true,
+  cur: null,        // 当前解析数据
+  kkData: null,     // 最近一次 KK 对比数据
+};
+
+const scheduleKKCmp = debounce(() => runKKCompare(), 350);
+
+/* =========================================================================
+   计算(纯前端,拖动零延迟)
+   ========================================================================= */
+function computeAll() {
+  S.wp = +$("s_wp").value; S.gamma = +$("s_g").value; S.angle = +$("s_ang").value;
+  S.eMin = +$("s_eMin").value; S.eMax = +$("s_eMax").value;
+  const n = Math.round(+$("n_nPts").value) || 500;
+  const omega = Array.from({ length: n }, (_, i) => S.eMin + (S.eMax - S.eMin) * i / (n - 1));
+  const k = drudeJS(omega, S.wp, S.gamma);
+  const R = fresnelRJS(k.n, k.k, S.angle, S.pol);
+  const A = R.map(r => 1 - r);
+  const refAng = refractedAngleJS(k.n, k.k, S.angle);
+  const idx = omega.reduce((best, w, i) => Math.abs(w - S.wp) < Math.abs(omega[best] - S.wp) ? i : best, 0);
+  S.cur = { omega, ...k, R, A, refAng, idxRef: idx };
+}
+
+/* =========================================================================
+   SVG 光路图
+   ========================================================================= */
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function drawSVG() {
+  const svg = $("opticsSvg");
+  const W = 700, H = 210;
+  const OX = 350, OY = 128;                 // 界面上的入射点
+  const th = S.angle * Math.PI / 180;
+  const thT = (S.cur.refAng[S.cur.idxRef] || 0) * Math.PI / 180;
+  const L1 = 95, L2 = 88, L3 = 78;
+
+  // 端点
+  const Ax = OX - L1 * Math.sin(th), Ay = OY - L1 * Math.cos(th);   // 入射源
+  const Bx = OX + L2 * Math.sin(th), By = OY - L2 * Math.cos(th);   // 反射
+  const Cx = OX + L3 * Math.sin(thT), Cy = OY + L3 * Math.cos(thT); // 折射(真实方向)
+
+  const metalName = document.querySelector("#metalChips .chip.active")?.textContent.trim() || "金属";
+  const nt = `ñ(${S.cur.n[S.cur.idxRef].toFixed(1)} + ${S.cur.k[S.cur.idxRef].toFixed(1)}i)`;
+
+  const arc = (r, a1, a2, color, sy) => {
+    // 以 O 为圆心的小弧;a 相对竖直方向,sy=-1 画在界面上方,+1 画在下方
+    const p1 = [OX + r * Math.sin(a1), OY + sy * r * Math.cos(a1)];
+    const p2 = [OX + r * Math.sin(a2), OY + sy * r * Math.cos(a2)];
+    return `<path d="M ${p1[0]} ${p1[1]} A ${r} ${r} 0 0 ${a2 > a1 ? 1 : 0} ${p2[0]} ${p2[1]}" fill="none" stroke="${color}" stroke-width="1.3"/>`;
+  };
+
+  svg.innerHTML = `
+  <defs>
+    <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrS" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#0891b2"/>
+    </marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#d97706"/>
+    </marker>
+  </defs>
+
+  <!-- 上介质:空气 -->
+  <rect x="0" y="0" width="${W}" height="${OY}" fill="#f0f7ff"/>
+  <!-- 下介质:金属 -->
+  <rect x="0" y="${OY}" width="${W}" height="${H - OY}" fill="#fff7ed"/>
+  <line x1="0" y1="${OY}" x2="${W}" y2="${OY}" stroke="#334155" stroke-width="1.6"/>
+
+  <!-- 法线 -->
+  <line x1="${OX}" y1="18" x2="${OX}" y2="${H - 14}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="5 4"/>
+
+  <!-- 介质标注 -->
+  <text x="16" y="24" font-size="12" fill="#475569" font-weight="600">空气 n = 1</text>
+  <text x="16" y="${OY + 22}" font-size="12" fill="#475569" font-weight="600">${metalName} · ${nt}</text>
+
+  <!-- 入射 -->
+  <line x1="${Ax}" y1="${Ay}" x2="${OX}" y2="${OY}" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrB)"/>
+  <text x="${Ax - 26}" y="${Ay - 4}" font-size="11.5" fill="#2563eb" font-weight="600">入射 k</text>
+
+  <!-- 反射 -->
+  <line x1="${OX}" y1="${OY}" x2="${Bx}" y2="${By}" stroke="#0891b2" stroke-width="2.2" marker-end="url(#arrS)"/>
+  <text x="${Bx + 6}" y="${By - 4}" font-size="11.5" fill="#0891b2" font-weight="600">反射</text>
+
+  <!-- 折射 -->
+  <line x1="${OX}" y1="${OY}" x2="${Cx}" y2="${Cy}" stroke="#d97706" stroke-width="2.2" marker-end="url(#arrO)"/>
+  <text x="${Cx + 6}" y="${Cy + 12}" font-size="11.5" fill="#d97706" font-weight="600">折射(等相位面方向)</text>
+
+  <!-- 角度弧 -->
+  ${arc(34, -th, 0, "#2563eb", -1)}
+  ${th > 0.01 ? arc(52, 0, th, "#0891b2", -1) : ""}
+  ${thT > 0.01 ? arc(40, 0, thT, "#d97706", 1) : ""}
+
+  <text x="${OX - 52}" y="${OY - 26}" font-size="11" fill="#2563eb">θᵢ = ${S.angle}°</text>
+  ${th > 0.01 ? `<text x="${OX + 42}" y="${OY - 30}" font-size="11" fill="#0891b2">θᵣ</text>` : ""}
+  ${thT > 0.01 ? `<text x="${OX + 30}" y="${OY + 52}" font-size="11" fill="#d97706">θₜ = ${thT.toFixed(1)}°</text>` : ""}
+  `;
+
+  $("readoutAngle").textContent =
+    `θ_t @ ω≈ωₚ = ${(S.cur.refAng[S.cur.idxRef] || 0).toFixed(2)}° · θ_i = ${S.angle}°`;
+}
+
+/* =========================================================================
+   图表
+   ========================================================================= */
+function wpLines() {
+  return {
+    type: "line", x0: S.wp, x1: S.wp, yref: "paper", y0: 0, y1: 1,
+    line: { color: "#cbd5e1", width: 1.4, dash: "dash" },
+  };
+}
+
+function drawEps() {
+  const c = S.cur;
+  renderPlot("chart_eps", [
+    { ...lineTrace(c.omega, c.eps1, "ε₁", KKC.eps1, 2.2) },
+    { ...lineTrace(c.omega, c.eps2, "ε₂", KKC.eps2, 2.2) },
+  ], {
+    shapes: [wpLines()],
+    annotations: [{ x: S.wp, yref: "paper", y: 1.06, text: "ωₚ", showarrow: false, font: { size: 11, color: "#94a3b8" } }],
+    yaxis: { title: { text: "介电函数", font: { size: 13, color: "#475569" } }, gridcolor: "#eef2f7", zerolinecolor: "#cbd5e1", zerolinewidth: 1, linecolor: "#e2e8f0", tickfont: { size: 11.5, color: "#64748b" }, automargin: true },
+  });
+}
+
+function drawNK() {
+  const c = S.cur;
+  renderPlot("chart_nk", [
+    lineTrace(c.omega, c.n, "n", KKC.n, 2.2),
+    lineTrace(c.omega, c.k, "k", KKC.k, 2.2),
+    { ...lineTrace(c.omega, c.A, "A = 1−R (右轴)", KKC.exact, 1.8, "dash"), yaxis: "y2" },
+  ], plotLayoutDual({
+    shapes: [wpLines()],
+    yaxis2: { title: { text: "A", font: { size: 12, color: "#475569" } }, overlaying: "y", side: "right", domain: [0, 1], range: [0, 1.05], gridcolor: "rgba(0,0,0,0)", tickfont: { size: 11.5, color: "#64748b" } },
+  }));
+}
+
+function drawCmp() {
+  const d = S.kkData;
+  if (S.angle > 0) {
+    renderPlot("chart_cmp", emptyHint("KK 反演对比仅支持垂直入射(R→KK 链路不含斜入射 Fresnel 反演);请把入射角调回 0°"), {});
+    $("note_cmp").textContent = "入射角 > 0 时的反射率是斜入射 Fresnel 结果,不能按垂直入射公式反演——这是 KK 应用的经典陷阱。";
+    return;
+  }
+  if (!d || !d.kk_ok) {
+    renderPlot("chart_cmp", emptyHint("启用「KK 反演对比」后自动计算"), {});
+    $("note_cmp").textContent = "由 R 出发经 KK 反演(交错网格)与解析 Drude 对比;试试把低频外推切到 Zero,观察金属下的误差。";
+    return;
+  }
+  const relN = d.n_kk.map((v, i) => 100 * Math.abs(v - d.n_analytic[i]) / Math.max(Math.abs(d.n_analytic[i]), 1e-10));
+  const relK = d.k_kk.map((v, i) => 100 * Math.abs(v - d.k_analytic[i]) / Math.max(d.k_analytic[i], 0.01));
+  const l2 = Math.hypot(...d.n_kk.map((v, i) => v - d.n_analytic[i])) / Math.hypot(...d.n_analytic);
+  const allRel = relN.concat(relK.filter(v => v > 0));
+  const rLo = Math.max(Math.min(...allRel), 1e-3), rHi = Math.max(...allRel);
+
+  renderPlot("chart_cmp", [
+    lineTrace(d.energy, d.n_analytic, "n 解析", KKC.exact, 1.6, "dash"),
+    lineTrace(d.energy, d.k_analytic, "k 解析", KKC.exact, 1.6, "dot"),
+    lineTrace(d.energy, d.n_kk, "n (KK)", KKC.n, 2),
+    lineTrace(d.energy, d.k_kk, "k (KK)", KKC.k, 2),
+    { x: d.energy, y: relN, name: "|Δn| (%)", line: { color: KKC.n, width: 1.4 }, mode: "lines", yaxis: "y2" },
+    { x: d.energy, y: relK, name: "|Δk| (%)", line: { color: KKC.k, width: 1.4 }, mode: "lines", yaxis: "y2" },
+  ], plotLayoutDual({
+    yaxis2: {
+      type: "log", autorange: false, overlaying: "y", side: "right", domain: [0, 1],
+      range: [Math.log10(rLo * 0.5), Math.log10(rHi * 1.6)],
+      title: { text: "相对误差 (%)", font: { size: 12, color: "#475569" } },
+      gridcolor: "rgba(0,0,0,0)", tickfont: { size: 11.5, color: "#64748b" },
+    },
+  }));
+  $("note_cmp").textContent = `n 通道 L² 误差 = ${pct(l2)};|Δk| 用混合度量(k→0 处自动取 0.01 下限)。当前低频外推:${$("selLowKK").value === "drude" ? "Drude 1/ω(金属正确选择)" : $("selLowKK").value}`;
+}
+
+function drawActive() {
+  const id = document.querySelector("#viewBar .tab.active").dataset.pane;
+  ({ pane_eps: drawEps, pane_nk: drawNK, pane_cmp: drawCmp })[id]();
+}
+
+document.querySelectorAll("#viewBar .tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll("#viewBar .tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".pane-wrap").forEach(p => p.classList.remove("active"));
+    tab.classList.add("active");
+    $(tab.dataset.pane).classList.add("active");
+    drawActive();
+  });
+});
+
+/* =========================================================================
+   KK 对比(后端,防抖)
+   ========================================================================= */
+async function runKKCompare() {
+  if (!S.kkOn) return;
+  if (S.angle > 0) { // 斜入射 R 不能按垂直入射 KK 反演,直接提示
+    if (document.querySelector("#viewBar .tab.active").dataset.pane === "pane_cmp") drawCmp();
+    return;
+  }
+  const body = {
+    wp: S.wp, gamma: S.gamma,
+    e_min: S.eMin, e_max: S.eMax, n_points: Math.min(S.nPts, 800),
+    angle: S.angle, polarization: S.pol,
+    method: "staggered", low_extrap: $("selLowKK").value,
+    high_extrap: "power_law", high_power: 3.0,
+  };
+  const box = $("statusBox");
+  box.className = "statusbar show busy";
+  $("statusText").textContent = "KK 反演计算中…";
+  try {
+    S.kkData = await fetchJSON("/api/drude/kk-compare", body);
+    box.className = "statusbar show ok";
+    $("statusText").textContent = "KK 对比已更新";
+  } catch (e) {
+    box.className = "statusbar show err";
+    $("statusText").textContent = "❌ " + e.message;
+  }
+  if (document.querySelector("#viewBar .tab.active").dataset.pane === "pane_cmp") drawCmp();
+}
+
+/* =========================================================================
+   控件
+   ========================================================================= */
+document.querySelectorAll("#metalChips .chip").forEach(c => {
+  c.addEventListener("click", () => {
+    document.querySelectorAll("#metalChips .chip").forEach(x => x.classList.remove("active"));
+    c.classList.add("active");
+    setSliderPair("s_wp", "n_wp", c.dataset.wp);
+    setSliderPair("s_g", "n_g", c.dataset.g);
+    update();
+  });
+});
+
+document.querySelectorAll("#polSeg .seg-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("#polSeg .seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    S.pol = b.dataset.pol;
+    update();
+    scheduleKKCmp();
+  });
+});
+
+$("rangeToggle").addEventListener("click", () => {
+  $("rangeToggle").classList.toggle("open");
+  $("rangeBody").classList.toggle("open");
+});
+
+$("kkToggle").addEventListener("click", () => {
+  $("kkToggle").classList.toggle("active");
+  S.kkOn = $("kkToggle").classList.contains("active");
+  $("selLowKK").disabled = !S.kkOn;
+  if (S.kkOn) scheduleKKCmp();
+  else {
+    S.kkData = null;
+    $("statusBox").className = "statusbar show warn";
+    $("statusText").textContent = "KK 对比已关闭,解析曲线仍实时计算";
+    drawCmp();
+  }
+});
+
+$("selLowKK").addEventListener("change", () => scheduleKKCmp());
+
+function setSliderPair(rangeId, numId, value) {
+  const r = $(rangeId), n = $(numId);
+  if (!r || !n) return;
+  r.value = value;
+  const step = parseFloat(r.step) || 1;
+  const dec = (String(step).split(".")[1] || "").length;
+  n.value = parseFloat(value).toFixed(dec);
+  paintTrack(r);
+}
+
+// 滑杆联动(即时)
+[
+  ["s_wp", "n_wp"], ["s_g", "n_g"], ["s_ang", "n_ang"],
+  ["s_eMin", "n_eMin"], ["s_eMax", "n_eMax"],
+].forEach(([r, n]) => {
+  bindSlider(r, n, () => { update(); scheduleKKCmp(); });
+});
+$("n_nPts").addEventListener("change", () => { update(); scheduleKKCmp(); });
+
+window.addEventListener("resize", debounce(drawActive, 200));
+
+/* =========================================================================
+   主循环
+   ========================================================================= */
+function update() {
+  computeAll();
+  drawSVG();
+  drawActive();
+}
+
+update();
+runKKCompare();
+
+// 公式:KaTeX 就绪则排版,全部 CDN 失败则降级为纯 HTML 公式
+const DRUDE_FORMULA_HTML = `<span class="mathfb"><i>ε</i>(<i>ω</i>) = 1 − <span class="fr"><span class="n"><i>ω</i><sub>p</sub><sup>2</sup></span><span class="d"><i>ω</i><sup>2</sup> + <i>i γ ω</i></span></span></span>`;
+withKatex(() => {
+  renderMathInElement(document.getElementById("explainFormula"), {
+    delimiters: [{ left: "$$", right: "$$", display: true }],
+  });
+}, () => {
+  document.getElementById("explainFormula").innerHTML = DRUDE_FORMULA_HTML;
+});
+
+// 图表等待 Plotly 就绪(head 的 CDN 失败时自动切 BootCDN/unpkg)
+whenPlotly(() => {
+  update();
+  runKKCompare();
+}, () => {
+  update(); // 光路 SVG 不依赖 Plotly,仍可交互
+  const box = $("statusBox");
+  box.className = "statusbar show err";
+  $("statusText").textContent = "图表库 Plotly 加载失败,请检查网络后刷新页面";
+});
+</script>
+</body>
+</html>

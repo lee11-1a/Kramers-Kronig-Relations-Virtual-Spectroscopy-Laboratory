@@ -1,0 +1,8 @@
+numpy>=1.24
+scipy>=1.10
+flask>=2.3
+flask-cors>=4.0
+
+# 可选依赖
+matplotlib>=3.7      # 运行 kk_analyzer/example.py 与 validation/ 出图
+pyngrok>=6.0         # scripts/公网分享.bat 公网隧道
